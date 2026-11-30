@@ -55,10 +55,12 @@ jobs:
       - name: docker build -f Containerfile --build-arg HOST_VERSION
         run: docker build --build-arg "HOST_VERSION=${RELEASE#v}" -t ghcr.io/aetherbreaker/timeclock-host:latest -f Containerfile .
 
-      - name: docker push :latest (and the release tag, on a release)
+      # Fedora CoreOS 45 is chunked into ~300 layers; pushing them all at once draws ghcr.io's rate-limit 429, which
+      # docker push treats as fatal. skopeo copies a few blobs at a time and backs off on a 429. It reads the login
+      # from ~/.docker/config.json.
+      - name: skopeo copy :latest to ghcr.io (and the release tag, on a release)
         run: |
-          docker push ghcr.io/aetherbreaker/timeclock-host:latest
+          skopeo copy --retry-times 3 docker-daemon:ghcr.io/aetherbreaker/timeclock-host:latest docker://ghcr.io/aetherbreaker/timeclock-host:latest
           if [ "$GITHUB_REF_TYPE" = tag ]; then
-            docker tag ghcr.io/aetherbreaker/timeclock-host:latest "ghcr.io/aetherbreaker/timeclock-host:$GITHUB_REF_NAME"
-            docker push "ghcr.io/aetherbreaker/timeclock-host:$GITHUB_REF_NAME"
+            skopeo copy --retry-times 3 docker://ghcr.io/aetherbreaker/timeclock-host:latest "docker://ghcr.io/aetherbreaker/timeclock-host:$GITHUB_REF_NAME"
           fi
