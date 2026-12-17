@@ -100,10 +100,12 @@ RUN set -eu; logo=/usr/share/timeclock/branding/SFT-Logo-June-2022-color.svg; \
   lsinitrd -m "$img" | sed -n '/^dracut modules:/,/^=/p' | tr ' ' '\n' | sort > /tmp/before; \
   # dracut copies /root, a link to /var/roothome, which only exists on an installed system. The splash brings every
   # graphics driver along; AMD's and NVIDIA's (with their firmware) made it ~290 MB, past /boot's 384 MB beside the
-  # rollback's. Clocks have Intel graphics. The size check fails the build before a clock can't install it.
+  # rollback's. Clocks have Intel graphics. The size check fails the build before a clock can't install it: /boot
+  # (367 MB usable) holds this release and the rollback, each its initramfs plus a ~19 MB kernel, beside ~11 MB of GRUB, so
+  # two 150 MB initramfs leave ~18 MB spare (a ceiling of ~158 MB each).
   mkdir -p /var/roothome; \
   dracut -f --reproducible --omit-drivers "amdgpu radeon nouveau nvidia nvidia_drm nvidia_modeset" "$img" "$kver"; \
-  rmdir /var/roothome; ls -la "$img"; [ "$(stat -c %s "$img")" -lt 140000000 ]; \
+  rmdir /var/roothome; ls -la "$img"; [ "$(stat -c %s "$img")" -lt 150000000 ]; \
   lsinitrd -m "$img" | sed -n '/^dracut modules:/,/^=/p' | tr ' ' '\n' | sort > /tmp/after; \
   echo "initramfs modules lost:"; comm -23 /tmp/before /tmp/after; echo "gained:"; comm -13 /tmp/before /tmp/after; \
   # `set -e` ignores a negated pipeline, so the failure is explicit.
