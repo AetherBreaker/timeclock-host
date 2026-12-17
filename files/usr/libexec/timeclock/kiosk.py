@@ -26,13 +26,6 @@ from gi.repository import Gdk, Gio, GLib, Graphene, Gtk, WebKit  # noqa: E402
 RETRY_MS = 1000
 THEME = Path("/usr/share/plymouth/themes/timeclock/timeclock.plymouth")
 SPIN_SECONDS = 2.0  # plymouth's THROBBER_DURATION: one turn through the throbber frames
-# No pinch zoom (owner): a touch with two or more fingers has its default cancelled in every page, and WebKit only runs
-# its zoom gesture on touches the page didn't cancel. One-finger touches go through untouched.
-NO_PINCH = """
-for (const type of ["touchstart", "touchmove"]) {
-  document.addEventListener(type, (e) => { if (e.touches.length > 1) e.preventDefault(); }, { passive: false, capture: true });
-}
-"""
 
 
 class Splash(Gtk.Widget):
@@ -91,11 +84,15 @@ def main() -> int:  # noqa: D103
   app = Gtk.Application(application_id=app_id, flags=Gio.ApplicationFlags.NON_UNIQUE)
 
   def activate(app: Gtk.Application) -> None:
-    content = WebKit.UserContentManager()
-    content.add_script(
-      WebKit.UserScript.new(NO_PINCH, WebKit.UserContentInjectedFrames.ALL_FRAMES, WebKit.UserScriptInjectionTime.START, None, None)
-    )
-    view = WebKit.WebView(user_content_manager=content)
+    view = WebKit.WebView()
+    # No pinch zoom (owner). WebKit's pinch is a GtkGestureZoom on the view that scales the page from raw touches and
+    # stops only once the page answers that it cancelled them: a pinch already moving as it lands beats that answer and
+    # the zoom sticks, so no page script can block it. With no propagation phase the gesture never sees a touch. Not
+    # removed: WebKit keeps a bare pointer to it.
+    zooms = [c for c in view.observe_controllers() if isinstance(c, Gtk.GestureZoom)]
+    for zoom in zooms:
+      zoom.set_propagation_phase(Gtk.PropagationPhase.NONE)
+    print(f"pinch zoom: {len(zooms)} GtkGestureZoom switched off (0: a WebKit change, pinch zoom is back)", flush=True)
     black = Gdk.RGBA()
     black.parse("black")
     view.set_background_color(black)
