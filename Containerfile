@@ -91,6 +91,10 @@ RUN set -eu; \
   chmod 700 /etc/coolify-tunnel; chmod 755 /usr/bin/coolify-tunnel-setup /usr/libexec/timeclock/*; \
   chmod 644 /usr/libexec/timeclock/sway.conf /usr/libexec/timeclock/clock-start.html
 
+# bootc started by the host updater runs as install_t, so an update can label files with types the loaded policy lacks
+# (the module says why). Each update's ostree deploy rebuilds the host's policy from the image's modules.
+RUN semodule -n -i /usr/share/timeclock/selinux/timeclock-updater.cil && semodule -l | grep -qx timeclock-updater
+
 # The logo: the splash's image, sway's background (sway.conf) and the standby page's start page (fallback.html).
 RUN set -eu; logo=/usr/share/timeclock/branding/SFT-Logo-June-2022-color.svg; \
   rsvg-convert -h 140 "$logo" > /usr/share/plymouth/themes/timeclock/watermark.png; \
