@@ -1,0 +1,6 @@
+; bootc started by timeclock-updater (an unconfined service) runs as install_t, as it does when systemd or a login starts
+; it. An update's files are labelled with the new image's policy, and writing a label the loaded policy lacks (Fedora 45's
+; systemd_clonesetup_generator_exec_t) needs mac_admin, which install_t has and unconfined_service_t lacks: without this
+; rule every such update fails with fsetxattr EINVAL. Only install_exec_t programs (bootc, ostree, rpm-ostree) gain it.
+(typetransition unconfined_service_t install_exec_t process install_t)
+(allow unconfined_service_t install_t (process (transition)))
